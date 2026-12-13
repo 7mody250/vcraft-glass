@@ -1,0 +1,33 @@
+name: build
+on: [push, pull_request, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+      - name: setup jdk
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: setup gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.8.2'
+      - name: build and test
+        run: gradle build coreTests uiTests --stacktrace
+      - name: upload mod jar
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: vcraft-glass-jar
+          path: build/libs/
+      - name: upload UI screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-screenshots
+          path: build/ui-shots/
+          if-no-files-found: ignore
