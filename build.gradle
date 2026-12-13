@@ -30,17 +30,11 @@ java {
 
 tasks.withType(JavaCompile).configureEach { options.release = 25 }
 
+// The tests are plain main() runners (coreTests/uiTests below), not JUnit, so Gradle's built-in test task has nothing to find.
+tasks.named('test') { enabled = false }
+
 // Plain-java test runners (no JUnit needed): gradle coreTests uiTests
 sourceSets { test { java { srcDirs = ['src/test/java'] } } }
 tasks.register('coreTests', JavaExec) {
     group = 'verification'
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'com.vcraft.glass.GlassTest'
-}
-tasks.register('uiTests', JavaExec) {
-    group = 'verification'
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'com.vcraft.glass.UiHarness'
-    args = [layout.buildDirectory.dir('ui-shots').get().asFile.path]
-    systemProperty 'java.awt.headless', 'true'
-}
+    classpath = sourceS
