@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "vcraft-glass",
+  "version": "1.0.0",
+  "name": "VCraft Glass",
+  "description": "Liquid Glass settings for VCraft Lite: per-feature controls, presets, live previews and autosave for all 36 effects.",
+  "authors": [],
+  "license": "All-Rights-Reserved",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.vcraft.glass.client.GlassClient"],
+    "modmenu": ["com.vcraft.glass.client.ModMenuIntegration"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*",
+    "vcraft-reborn": ">=2.0.6"
+  },
+  "suggests": { "modmenu": "*" }
+}
