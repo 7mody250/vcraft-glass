@@ -449,4 +449,277 @@ public final class GlassUi {
         // Theme
         card(c, p, x, cy, cardW, 54);
         c.text("Theme", x + 14, cy + 10, p.text, false);
-        c.
+        c.text("Light or dark liquid glass", x + 14, cy + 24, p.sub, false);
+        segmented(c, p, "theme", x + cardW - 14 - 160, cy + 15, 160, 24, new String[]{"Dark", "Light"}, cfg.theme().ordinal(),
+                i -> cfg.setTheme(i == 0 ? Theme.DARK : Theme.LIGHT));
+        cy += 54 + CARD_GAP;
+
+        // Glass opacity
+        card(c, p, x, cy, cardW, 54);
+        c.text("Glass opacity", x + 14, cy + 10, p.text, false);
+        c.text("How see-through the panel is", x + 14, cy + 24, p.sub, false);
+        float o = cfg.glassOpacity();
+        slider(c, p, "glassOp", x + cardW - 14 - 200, cy + 20, 150, (o - 0.15f) / 0.8f, true, n -> cfg.setGlassOpacity(snap((0.15f + (float) n * 0.8f) * 1f)));
+        c.text(Math.round(o * 100) + "%", x + cardW - 14 - 40 + 10, cy + 22, p.sub, false);
+        cy += 54 + CARD_GAP;
+
+        // UI animations
+        card(c, p, x, cy, cardW, 54);
+        c.text("Interface animations", x + 14, cy + 10, p.text, false);
+        c.text("Open/close, scrolling and hover transitions", x + 14, cy + 24, p.sub, false);
+        toggle(c, p, "uiAnim", x + cardW - 14 - 30, cy + 19, cfg.uiAnimations());
+        addHit(x + cardW - 14 - 38, cy + 12, 46, 30, () -> cfg.setUiAnimations(!cfg.uiAnimations()), null, 0, 0);
+        cy += 54 + CARD_GAP;
+
+        // Info
+        card(c, p, x, cy, cardW, 70);
+        c.text("Autosave", x + 14, cy + 10, p.text, false);
+        c.text("Every change is applied instantly and saved automatically.", x + 14, cy + 24, p.sub, false);
+        c.text("Settings file: config/vcraft-glass.json", x + 14, cy + 38, p.sub, false);
+        c.text("Per-feature reset buttons appear on any feature you change.", x + 14, cy + 52, p.sub, false);
+    }
+
+    private void card(Canvas c, Palette p, int x, int y, int w, int h) {
+        Painter.roundRect(c, x, y, w, h, 12, p.card);
+        Painter.roundOutline(c, x, y, w, h, 12, Painter.argb(p.dark ? 0xFFFFFF : 0x000000, 0.12f), Painter.argb(p.dark ? 0xFFFFFF : 0x000000, 0.04f));
+    }
+
+    // ================================================================= widgets
+
+    private void toggle(Canvas c, Palette p, String key, int x, int y, boolean on) {
+        float a = smooth(key, on ? 1f : 0f, 18f);
+        int w = 30, h = 16;
+        int off = Painter.argb(p.dark ? 0xFFFFFF : 0x000000, p.dark ? 0.20f : 0.18f);
+        Painter.roundRectV(c, x, y, w, h, 8, Easing.lerpColor(off, Painter.argb(p.accent, 0.95f), a), Easing.lerpColor(off, Painter.argb(p.accent2, 0.90f), a));
+        Painter.roundOutline(c, x, y, w, h, 8, Painter.argb(0xFFFFFF, 0.35f), Painter.argb(0xFFFFFF, 0.08f));
+        int kx = x + 2 + Math.round(a * (w - h));
+        Painter.roundRect(c, kx, y + 2, 12, 12, 6, 0xFFFFFFFF);
+        Painter.roundRectV(c, kx + 1, y + 3, 10, 5, 3, 0x66FFFFFF, 0x00FFFFFF);
+    }
+
+    private void slider(Canvas c, Palette p, String key, int x, int y, int w, float norm, boolean live, DoubleConsumer onNorm) {
+        norm = clamp(norm, 0f, 1f);
+        float a = smooth(key, norm, 24f);
+        int th = 6, ty = y + 5;
+        Painter.roundRect(c, x, ty, w, th, 3, p.track);
+        int fw = Math.max(th, Math.round(a * w));
+        Painter.roundRectV(c, x, ty, fw, th, 3, Painter.argb(p.accent, 0.95f), Painter.argb(p.accent2, 0.95f));
+        boolean hv = inside(x - 4, y, w + 8, 16) || (dragging != null && dragging.dragX == x);
+        int kx = x + Math.round(a * (w - 12));
+        int ky = y + 2;
+        if (hv) Painter.roundRect(c, kx - 2, ky - 2, 16, 16, 8, Painter.argb(p.accent, 0.22f));
+        Painter.roundRect(c, kx, ky, 12, 12, 6, 0xFFFFFFFF);
+        Painter.roundRectV(c, kx + 1, ky + 1, 10, 5, 3, 0x70FFFFFF, 0x00FFFFFF);
+        Painter.roundOutline(c, kx, ky, 12, 12, 6, Painter.argb(p.accent, 0.8f), Painter.argb(p.accent, 0.3f));
+        if (live) addHit(x - 4, y - 2, w + 8, 20, null, onNorm, x + 6, Math.max(1, w - 12));
+    }
+
+    private void button(Canvas c, Palette p, String key, int x, int y, int w, int h, String label, boolean danger, Runnable click) {
+        boolean armed = key.equals("resetAll") && time - armedAt < 3f;
+        boolean hv = inside(x, y, w, h);
+        float a = smooth("btn:" + key, hv ? 1f : 0f, 18f);
+        int base = danger ? p.danger : p.accent;
+        float armA = armed ? 0.55f : 0f;
+        Painter.roundRectV(c, x, y, w, h, h / 2 > 10 ? 10 : h / 2, Painter.argb(base, 0.16f + 0.18f * a + armA), Painter.argb(base, 0.08f + 0.12f * a + armA));
+        Painter.roundOutline(c, x, y, w, h, h / 2 > 10 ? 10 : h / 2, Painter.argb(base, 0.55f + 0.3f * a), Painter.argb(base, 0.18f));
+        String s = armed ? "Click again to confirm" : label;
+        c.text(s, x + (w - c.textWidth(s)) / 2, y + (h - 8) / 2, danger ? Easing.lerpColor(p.text, 0xFF000000 | p.danger, 0.4f + armA) : p.text, false);
+        if (click != null) addHit(x, y, w, h, click, null, 0, 0);
+    }
+
+    private void segmented(Canvas c, Palette p, String key, int x, int y, int w, int h, String[] labels, int sel, java.util.function.IntConsumer onSelect) {
+        segmentedLive(c, p, key, x, y, w, h, labels, sel, true, onSelect);
+    }
+
+    private void segmentedLive(Canvas c, Palette p, String key, int x, int y, int w, int h, String[] labels, int sel, boolean live, java.util.function.IntConsumer onSelect) {
+        Painter.roundRect(c, x, y, w, h, h / 2, p.track);
+        Painter.roundOutline(c, x, y, w, h, h / 2, Painter.argb(p.dark ? 0xFFFFFF : 0x000000, 0.12f), Painter.argb(p.dark ? 0xFFFFFF : 0x000000, 0.04f));
+        int n = labels.length, sw = (w - 4) / n;
+        // sliding thumb
+        float target = sel < 0 ? 0f : sel;
+        float pos = smooth("seg:" + key, target, 16f);
+        float vis = smooth("segv:" + key, sel < 0 ? 0f : 1f, 14f);
+        if (vis > 0.01f) {
+            int tx = x + 2 + Math.round(pos * sw);
+            Painter.roundRectV(c, tx, y + 2, sw, h - 4, (h - 4) / 2, Painter.argb(p.accent, 0.85f * vis), Painter.argb(p.accent2, 0.75f * vis));
+            Painter.roundRectV(c, tx + 2, y + 3, sw - 4, Math.max(2, (h - 4) / 2 - 1), Math.max(1, (h - 4) / 4), Painter.argb(0xFFFFFF, 0.30f * vis), Painter.argb(0xFFFFFF, 0f));
+        }
+        for (int i = 0; i < n; i++) {
+            int bx = x + 2 + i * sw;
+            boolean hv = inside(bx, y, sw, h);
+            int col = i == sel ? 0xFFFFFFFF : (hv ? p.text : p.sub);
+            c.text(labels[i], bx + (sw - c.textWidth(labels[i])) / 2, y + (h - 8) / 2, col, false);
+            final int idx = i;
+            if (live) addHit(bx, y, sw, h, () -> onSelect.accept(idx), null, 0, 0);
+        }
+    }
+
+    private void swatch(Canvas c, Palette p, int x, int y, int rgb, boolean none, boolean selected) {
+        if (selected) Painter.roundRect(c, x - 2, y - 2, 20, 20, 10, Painter.argb(p.accent, 0.55f));
+        if (none) {
+            Painter.roundRect(c, x, y, 16, 16, 8, p.track);
+            c.text("A", x + 5, y + 4, p.text, false);
+        } else {
+            Painter.roundRect(c, x, y, 16, 16, 8, 0xFF000000 | rgb);
+            Painter.roundRectV(c, x + 2, y + 1, 12, 6, 3, 0x66FFFFFF, 0x00FFFFFF);
+        }
+        Painter.roundOutline(c, x, y, 16, 16, 8, Painter.argb(0xFFFFFF, 0.45f), Painter.argb(0xFFFFFF, 0.10f));
+    }
+
+    private void chevron(Canvas c, Palette p, int cx, int cy, float open) {
+        int col = p.sub;
+        boolean up = open > 0.5f;
+        for (int i = 0; i < 4; i++) {
+            int dy = up ? 2 - i : i - 1;
+            c.fill(cx - 4 + i, cy + dy, cx - 3 + i, cy + dy + 1, col);
+            c.fill(cx + 3 - i, cy + dy, cx + 4 - i, cy + dy + 1, col);
+        }
+    }
+
+    // ----------------------------------------------------------------- live preview
+
+    /** Draws a small animated demo driven by the feature's *current* settings, so edits are visible instantly. */
+    private void drawPreview(Canvas c, Palette p, FeatureDef d, FeatureState st, int x, int y, int w, int h) {
+        Painter.roundRectV(c, x, y, w, h, 10, Painter.argb(0x000000, p.dark ? 0.35f : 0.22f), Painter.argb(0x000000, p.dark ? 0.15f : 0.08f));
+        Painter.roundOutline(c, x, y, w, h, 10, Painter.argb(0xFFFFFF, 0.10f), Painter.argb(0xFFFFFF, 0.03f));
+        c.pushClip(x + 1, y + 1, x + w - 1, y + h - 1);
+        boolean on = st.enabled();
+        float alphaMul = on ? 1f : 0.25f;
+        float speed = d.has(Param.SPEED) ? st.get(Param.SPEED) : 1f;
+        float dur = d.has(Param.DURATION) ? st.get(Param.DURATION) : 1f;
+        float inten = d.has(Param.INTENSITY) ? st.get(Param.INTENSITY) : 1f;
+        float size = d.has(Param.SIZE) ? st.get(Param.SIZE) : 1f;
+        float opa = d.has(Param.OPACITY) ? st.get(Param.OPACITY) : 1f;
+        int qual = st.quality().ordinal();
+        float qmul = st.quality().intensity;
+        int base = st.color() != FeatureState.NO_COLOR ? st.color() : Painter.hsv(d.index() * 47f, 0.55f, 1f);
+        int cxm = x + w / 2, cym = y + h / 2;
+        float t = time;
+
+        if (d.category() == Category.ANIM_UI && d.params().isEmpty()) {
+            // hotbar wrap: selection glides 1..9 then wraps
+            int slot = 20, gap = 3, n = 9, totalW = n * slot + (n - 1) * gap, sx = cxm - totalW / 2, sy = cym - slot / 2;
+            for (int i = 0; i < n; i++) {
+                Painter.roundRect(c, sx + i * (slot + gap), sy, slot, slot, 4, Painter.mulAlpha(Painter.argb(0xFFFFFF, 0.12f), alphaMul));
+            }
+            float phase = (t * 1.2f) % n;
+            int i0 = (int) phase;
+            float fr = Easing.inOutCubic(Math.min(1f, (phase - i0) * 3f));
+            float a = i0 + fr;
+            int sxp = sx + Math.round(a * (slot + gap));
+            Painter.roundRectV(c, sxp - 1, sy - 1, slot + 2, slot + 2, 5, Painter.argb(p.accent, 0.8f * alphaMul), Painter.argb(p.accent2, 0.6f * alphaMul));
+        } else if (d.category() == Category.ANIM_UI) {
+            // bouncing / wiggling item tile
+            float period = 1.6f / speed, ph = (t % period) / period;
+            float pulse = Math.max(0f, 1f - ph / Math.min(0.9f, 0.45f * dur));
+            float bob = (float) Math.sin(ph * Math.PI * 2) * 3f * inten;
+            float bounce = Easing.outBack(Math.min(1f, ph * 2.2f / Math.max(0.25f, dur)));
+            int s = Math.round(20 + 6 * pulse * inten + 4 * (bounce - 1f));
+            int ox = Math.round((float) Math.sin(t * speed * 9f) * 3f * pulse * inten);
+            int bx = cxm - s / 2 + ox, by = cym - s / 2 - Math.round(bob);
+            Painter.roundRectV(c, bx, by, s, s, 5, Painter.argb(base, 0.85f * alphaMul), Painter.argb(p.accent2, 0.75f * alphaMul));
+            Painter.roundOutline(c, bx, by, s, s, 5, Painter.argb(0xFFFFFF, 0.6f * alphaMul), Painter.argb(0xFFFFFF, 0.1f * alphaMul));
+            c.fill(bx + 4, by + 3, bx + s - 4, by + 5, Painter.argb(0xFFFFFF, 0.35f * alphaMul));
+        } else if (!d.has(Param.SPEED) && d.has(Param.DURATION)) {
+            // trail: a head travels across, leaving a fading dotted trail
+            float period = 2.0f, ph = (t % period) / period;
+            int n = Math.min(40, Math.max(1, Math.round(16 * inten * qmul)));
+            float headX = x + 14 + ph * (w - 28);
+            float len = 60f * dur;
+            for (int i = 0; i < n; i++) {
+                float f = (i + 1f) / n;
+                float tx = headX - f * len;
+                if (tx < x + 4) continue;
+                float jitter = (float) Math.sin(i * 12.9898f) * 3f;
+                float alpha = (1f - f) * opa * alphaMul;
+                int s = Math.max(1, Math.round((4f - 2.5f * f) * size));
+                int a = Painter.argb(base, alpha);
+                c.fill(Math.round(tx), Math.round(cym + jitter) - s / 2, Math.round(tx) + s, Math.round(cym + jitter) + s - s / 2, a);
+            }
+            int hs = Math.max(3, Math.round(5 * size));
+            c.fill(Math.round(headX) - hs / 2, cym - hs / 2, Math.round(headX) + hs - hs / 2, cym + hs - hs / 2, Painter.argb(0xFFFFFF, 0.95f * alphaMul));
+        } else if (d.id().startsWith("flat_")) {
+            // flat sprite flying across
+            float period = 1.8f / speed, ph = (t % period) / period;
+            int ax = x + 10 + Math.round(ph * (w - 40)), ay = cym + Math.round((float) Math.sin(ph * 6.28f) * 6f);
+            c.fill(ax, ay - 1, ax + 18, ay + 1, Painter.argb(0xC8A06A, alphaMul));
+            c.fill(ax + 18, ay - 3, ax + 21, ay + 3, Painter.argb(0xE8E8E8, alphaMul));
+            c.fill(ax - 3, ay - 3, ax, ay + 3, Painter.argb(0xFFFFFF, 0.8f * alphaMul));
+        } else {
+            // radial particle burst, restarting continuously
+            float period = 1.9f / speed, ph = (t % period) / period;
+            int n = Math.min(64, Math.max(1, Math.round(18 * inten * qmul)));
+            float life = Math.min(1f, 0.35f + 0.5f * dur);
+            if (qual == 0) n = Math.max(1, n * 2 / 3);
+            float maxR = Math.min(h * 0.46f, 24f) * (0.7f + 0.3f * Math.min(size, 2f)) * (0.6f + 0.4f * dur);
+            for (int i = 0; i < n; i++) {
+                double ang = (i * 2.399963) + (i % 3) * 0.4;
+                float v = 0.45f + 0.55f * (((i * 7919) % 100) / 100f);
+                float pr = ph / life;
+                if (pr > 1f) continue;
+                float e = Easing.outCubic(pr);
+                int px2 = cxm + Math.round((float) Math.cos(ang) * maxR * v * e * 1.9f);
+                int py2 = cym + Math.round((float) Math.sin(ang) * maxR * v * e);
+                int s = Math.max(1, Math.round((3.2f - 2f * pr) * size));
+                c.fill(px2 - s / 2, py2 - s / 2, px2 - s / 2 + s, py2 - s / 2 + s, Painter.argb(base, (1f - pr) * opa * alphaMul));
+            }
+            int core = Math.round(4 * size * (1f - Math.min(1f, ph * 3f)));
+            if (core > 0) c.fill(cxm - core, cym - core, cxm + core, cym + core, Painter.argb(0xFFFFFF, 0.8f * opa * alphaMul * (1f - Math.min(1f, ph * 3f))));
+        }
+        if (!on) {
+            String s = "Disabled";
+            c.text(s, cxm - c.textWidth(s) / 2, cym - 4, p.sub, false);
+        }
+        c.text("Preview", x + 8, y + 6, Painter.mulAlpha(p.sub, 0.8f), false);
+        c.popClip();
+    }
+
+    // ================================================================= helpers
+
+    private boolean inside(int x, int y, int w, int h) {
+        return mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h && mouseY >= clipTop && mouseY < clipBottom
+                && !closing;
+    }
+
+    private void addHit(int x, int y, int w, int h, Runnable click, DoubleConsumer drag, int dragX, int dragW) {
+        // trim to the visible list area so scrolled-out content is not clickable
+        int y1 = Math.max(y, clipTop), y2 = Math.min(y + h, clipBottom);
+        if (y2 <= y1) return;
+        nextHits.add(new Hit(x, y1, w, y2 - y1, click, drag, dragX, dragW));
+    }
+
+    private float smooth(String key, float target, float sharpness) {
+        Float cur = anim.get(key);
+        if (cur == null || !cfg.uiAnimations()) { anim.put(key, target); return target; }
+        float v = Easing.damp(cur, target, sharpness, lastDtVal);
+        if (Math.abs(v - target) < 0.002f) v = target;
+        anim.put(key, v);
+        return v;
+    }
+
+    /** Must be called by the host once per frame before {@link #render}. */
+    public void beginFrame(float dt) { lastDtVal = Math.max(0.001f, Math.min(dt, 0.1f)); }
+
+    private static float clamp(float v, float lo, float hi) { return v < lo ? lo : Math.min(v, hi); }
+
+    private static void gradientRect(Canvas c, int x, int y, int w, int h, int top, int bottom) {
+        int strips = Math.max(1, Math.min(48, h / 8));
+        for (int i = 0; i < strips; i++) {
+            int y1 = y + h * i / strips, y2 = y + h * (i + 1) / strips;
+            c.fill(x, y1, x + w, y2, Easing.lerpColor(top, bottom, (i + 0.5f) / strips));
+        }
+    }
+
+    /** Decorator multiplying every alpha by a constant (used for open/close fade and expand fade). */
+    private static final class AlphaCanvas implements Canvas {
+        private final Canvas d;
+        private final float m;
+        AlphaCanvas(Canvas d, float m) { this.d = d; this.m = m; }
+        public void fill(int x1, int y1, int x2, int y2, int argb) { d.fill(x1, y1, x2, y2, Painter.mulAlpha(argb, m)); }
+        public void text(String s, int x, int y, int argb, boolean shadow) { d.text(s, x, y, Painter.mulAlpha(argb, m), shadow); }
+        public int textWidth(String s) { return d.textWidth(s); }
+        public int fontHeight() { return d.fontHeight(); }
+        public void pushClip(int a, int b, int c, int e) { d.pushClip(a, b, c, e); }
+        public void popClip() { d.popClip(); }
+    }
+}
