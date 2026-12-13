@@ -37,4 +37,13 @@ tasks.named('test') { enabled = false }
 sourceSets { test { java { srcDirs = ['src/test/java'] } } }
 tasks.register('coreTests', JavaExec) {
     group = 'verification'
-    classpath = sourceS
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.vcraft.glass.GlassTest'
+}
+tasks.register('uiTests', JavaExec) {
+    group = 'verification'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.vcraft.glass.UiHarness'
+    args = [layout.buildDirectory.dir('ui-shots').get().asFile.path]
+    systemProperty 'java.awt.headless', 'true'
+}
